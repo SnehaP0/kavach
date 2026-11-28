@@ -1,31 +1,36 @@
-async function log(e){
-    e.preventDefault();
-    const username=document.getElementById("mail").value;
-    const password=document.getElementById("pass").value;
-    const name=document.getElementById("name").value; 
-    const user_data={username:username,password:password,name:name};
-    try{
-        const res= await fetch('/api/auth/register',{
-        method:'POST',
-        headers:{
-            'Content-Type':'application/json'
-        },
-        body:JSON.stringify(user_data)
+async function log(e) {
+  e.preventDefault();
+  const errorEl = document.getElementById("error");
+  errorEl.style.display = "none";
+
+  const user_data = {
+    username: document.getElementById("mail").value,
+    password: document.getElementById("pass").value,
+    name: document.getElementById("name").value,
+  };
+    if (!user_data.name.trim()) {
+    errorEl.textContent = "Name cannot be empty";
+    errorEl.style.display = "block";
+    return;
+  }
+
+  try {
+    const res = await fetch("/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(user_data),
     });
-    const result=await res.json();
-       
-    if(!res.ok){
-        throw new Error('failed to sign in');}
-    else {
-    console.log(result.message);
-    window.location.href = '/dashboard'; 
-}
-       
+    const result = await res.json();
 
-}catch(error){
-    console.log('Error:',error);
-        
+    if (!res.ok) {
+      errorEl.textContent = result.error;
+      errorEl.style.display = "block";
+      return;
+    }
+    window.location.href = "/dashboard";
+  } catch (error) {
+    errorEl.textContent = "Something went wrong. Try again.";
+    errorEl.style.display = "block";
+  }
 }
-}
-document.getElementById("cr").addEventListener('click',log);
-
+document.getElementById("cr").addEventListener("click", log);

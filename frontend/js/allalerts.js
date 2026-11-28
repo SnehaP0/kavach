@@ -25,7 +25,7 @@ async function loadalerts() {
         const underrev = alert.filter(a => a.status === 'under_review');
 
         document.getElementById('activenum').textContent = active.length;
-        document.getElementById('undernum').textContent = underrev.length;
+        
 
         Alerts('alertsGrid', active, false); 
     } catch(error) {
@@ -50,7 +50,7 @@ function Alerts(containerid, alerts, expired) {
           </div>
           <div class="card-footer">
             <span class="location">📍 ${a.location}</span>
-            <span class="time">${timeAgo()}</span>
+            <span class="time">${timeAgo(a.created_at)}</span>
           </div>
         </a>
     `).join('');
