@@ -67,7 +67,7 @@ passport.use(new Strategy ( async function verify(username,password,cb){
                         return cb(null,user)
                     }
                     else{
-                        return cb("user not found");
+                         return cb(null, false, { message: "Incorrect password" });
                     }
                 }
 
@@ -315,36 +315,42 @@ app.post("/api/auth/login", (req, res, next) => {
   })(req, res, next);
 });
 
-app.post("/api/auth/register",async (req,res)=>{
-    console.log(req.body);
-    const email=req.body.username;
-    const password=req.body.password;
-    const name=req.body.name;
 
-    try{
-        if(!email.endsWith("@kiit.ac.in")){
-    return res.send("Only KIIT emails allowed!");
-        }
-        const check=await pool.query('SELECT * FROM users WHERE email=$1',[email]);
-        if(check.rowCount>0){
-            res.send("Acoount already exists");
-        }
-        else{
-            bcrypt.hash(password,salt,async(err,hash)=>{
-                if(err){
-                     return res.send(err.message);
-                }
-                const result= await pool.query('INSERT INTO users(name,email,password) VALUES ($1,$2,$3) RETURNING *',[name,email,hash]);
-                const user=result.rows[0];
-                req.logIn(user,(err)=>{
-                    if(err){return res.send(err);}
-                    res.status(200).json({ message: "Account created successfully" });
-                });
-            });
-        }
+app.post("/api/auth/register", async (req, res) => {
+    console.log(req.body);
+    const email = req.body.username;
+    const password = req.body.password;
+    const name = req.body.name;
+    if (!name || !name.trim()) {
+        return res.status(400).json({ error: "Name cannot be empty" });
     }
-    catch(err){
-        res.send(err);
+    if (!email || !email.endsWith("@kiit.ac.in")) {
+        return res.status(400).json({ error: "Only KIIT emails allowed!" });
+    }
+
+    try {
+        const check = await pool.query('SELECT * FROM users WHERE email=$1', [email]);
+        if (check.rowCount > 0) {
+            return res.status(409).json({ error: "Account already exists" });
+        }
+
+        const hash = await bcrypt.hash(password, salt);
+        const result = await pool.query(
+            'INSERT INTO users(name,email,password) VALUES ($1,$2,$3) RETURNING *',
+            [name, email, hash]
+        );
+        const user = result.rows[0];
+
+        req.logIn(user, (err) => {
+            if (err) {
+                console.error("Login after register failed:", err);
+                return res.status(500).json({ error: "Login failed" });
+            }
+            res.status(200).json({ message: "Account created successfully" });
+        });
+    } catch (err) {
+        console.error("Register error:", err);
+        res.status(500).json({ error: "Server error" });
     }
 });
 app.get('/logout', function(req, res, next){
