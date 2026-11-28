@@ -104,20 +104,11 @@ cron.schedule('0 * * * *', async () => {
     console.log('🕐 Cron fired at', new Date().toISOString());
     try {
         const expired = await pool.query(
-            "SELECT id FROM alerts WHERE expires_at < NOW()"
+            "UPDATE alerts SET status = 'expired' WHERE expires_at < NOW() AND status = 'active' RETURNING id"
         );
         const ids = expired.rows.map(r => r.id);
-
-        if (ids.length > 0) {
-            await pool.query('DELETE FROM comments WHERE alert_id = ANY($1)', [ids]);
-            await pool.query('DELETE FROM upvotes WHERE alert_id = ANY($1)', [ids]);
-            await pool.query('DELETE FROM flags WHERE alert_id = ANY($1)', [ids]);
-            await pool.query('DELETE FROM alerts WHERE id = ANY($1)', [ids]);
-
-            ids.forEach(id => io.emit('alert-expired', { id }));
-        }
-
-        console.log(`Expired alerts cleaned up: ${ids.length}`);
+        ids.forEach(id => io.emit('alert-expired', { id }));
+        console.log(`Alerts marked expired: ${ids.length}`);
     } catch (err) {
         console.error('Cron cleanup error:', err);
     }
@@ -145,6 +136,17 @@ app.get("/map",noCache,isAuthenticated, (req, res) => {
 });
 app.get('/alerts',noCache, isAuthenticated, (req, res) => {
     res.sendFile(path.join(__dirname, '../frontend/pages/alerts.html'));
+});
+app.get('/api/alerts/my/expired', isAuthenticated, async (req, res) => {
+    try {
+        const alerts = await pool.query(
+            "SELECT * FROM alerts WHERE user_id=$1 AND status='expired' ORDER BY created_at DESC",
+            [req.user.id]
+        );
+        res.json(alerts.rows);
+    } catch(err) {
+        res.status(500).json({error: err.message});
+    }
 });
 app.get('/api/alerts/my', isAuthenticated, async (req, res) => {
     try{
